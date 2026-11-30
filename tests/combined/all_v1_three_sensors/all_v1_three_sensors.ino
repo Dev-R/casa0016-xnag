@@ -18,10 +18,12 @@ const byte HUM = 0x40;  // humidity board
 const byte MPU = 0x68;  // accelerometer
 const int N = 180;      // vibration samples per window (about 0.85 s)
 // Fan rule with two thresholds (hysteresis), so a reading that hovers near one
-// threshold does not make the answer flicker. Tune both on the real hood.
-const float FAN_ON_MG = 12.0;  // 3 windows in a row above this -> fan is ON (a knock is 1 window)
-const float FAN_OFF_MG = 8.0;  // 3 windows in a row below this -> fan is OFF
-const int FAN_WINDOWS = 3;
+// threshold does not make the answer flicker. Values from the 30 Nov run with the
+// 40 mm fan resting hands-off: idle 4-5 mg, fan 10-13 mg. Tune again on the real hood.
+const float FAN_ON_MG = 8.0;   // 5 windows in a row above this -> fan is ON
+const float FAN_OFF_MG = 6.0;  // 3 windows in a row below this -> fan is OFF
+const int ON_WINDOWS = 5;      // 5, because a hard knock rang for 3 windows in testing
+const int OFF_WINDOWS = 3;
 
 Adafruit_SGP30 sgp;  // SGP30 at 0x58
 bool isHDC = false;
@@ -121,14 +123,14 @@ void setup() {
 }
 
 void loop() {
-  // 1) fan: one vibration window, then the "3 in a row" rule with two thresholds
+  // 1) fan: one vibration window, then the "several in a row" rule with two thresholds
   float vib = readVibration();
   windowsAbove = (vib > FAN_ON_MG) ? windowsAbove + 1 : 0;
   windowsBelow = (vib < FAN_OFF_MG) ? windowsBelow + 1 : 0;
-  if (windowsAbove >= FAN_WINDOWS) {
+  if (windowsAbove >= ON_WINDOWS) {
     fanOn = true;
   }
-  if (windowsBelow >= FAN_WINDOWS) {
+  if (windowsBelow >= OFF_WINDOWS) {
     fanOn = false;
   }
 
