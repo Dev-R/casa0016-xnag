@@ -313,9 +313,15 @@ void loop() {
         Serial.println((unsigned long)tvocPeak);
       }
     } else {
-      // only let the baseline drift when nothing is happening
-      tvocBase = tvocBase * 0.98 + tvoc * 0.02;
-      rhBase = rhBase * 0.98 + rh * 0.02;
+      // Let the baseline follow the room only when the reading is near it.
+      // Fixed 30 Nov: sanitiser alone (TVOC up, RH flat) is not cooking, and the old
+      // version let the baseline creep from 16 to 20,009 ppb during it.
+      if (tvoc < tvocBase + TVOC_RISE / 2) {
+        tvocBase = tvocBase * 0.98 + tvoc * 0.02;
+      }
+      if (rh < rhBase + RH_RISE / 2) {
+        rhBase = rhBase * 0.98 + rh * 0.02;
+      }
     }
     // 3) choose the state
     if (!cooking) {
