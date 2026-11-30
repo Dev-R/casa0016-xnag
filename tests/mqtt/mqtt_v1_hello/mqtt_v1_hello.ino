@@ -21,6 +21,9 @@
 
 const char* MQTT_SERVER = "mqtt.cetools.org";  // CASA broker used in CASA0014. TODO confirm for CASA0016
 const int MQTT_PORT = 1884;
+// All topics start here. RX's own Raspberry Pi listens under student/picloud/picloud-11
+// (store + dashboard), so the device publishes beneath it.
+const char* TOPIC_BASE = "student/picloud/picloud-11/extractor-nag";
 const unsigned long HELLO_EVERY_MS = 5000;
 
 WiFiClient wifiClient;
@@ -95,7 +98,7 @@ void setup() {
   char macStr[13];
   sprintf(macStr, "%02X%02X%02X%02X%02X%02X", mac[5], mac[4], mac[3], mac[2], mac[1], mac[0]);
   clientId = "ExtractorNag_" + String(macStr);
-  topic = "student/CASA0016/extractor-nag/" + String(macStr) + "/hello";  // TODO confirm topic rules
+  topic = String(TOPIC_BASE) + "/hello";
 
   mqtt.setServer(MQTT_SERVER, MQTT_PORT);
   mqtt.setCallback(onMessage);
