@@ -9,7 +9,7 @@
 const int  PIN    = 6;
 const int  NUM    = 8;            // 8 NeoPixel Stick
 const int  BRIGHT = 40;           // 0-255. Kept low: 8 LEDs at full white draw ~0.5 A
-// Tested 30 Nov: this stick is RGB (3 colours per LED). With NEO_GRBW the colours
+// Tested 30 Nov: this stick is RGB (3 colours per LED). With NEO_GRB the colours
 // repeated every 4 LEDs (green, orange, cyan, off), the sign of a wrong pixel format.
 Adafruit_NeoPixel strip(NUM, PIN, NEO_GRB + NEO_KHZ800);
 
