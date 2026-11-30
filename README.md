@@ -92,7 +92,7 @@ Built up one step at a time, so each part was proven before the next was added
 
 ## Results
 
-<!-- TODO: from docs/test-log.md. Detection counts, false alarms, recovery time with fan on vs off, current draw. -->
+<!-- TODO: Detection counts, false alarms, recovery time with fan on vs off, current draw. -->
 
 ## Demo
 
