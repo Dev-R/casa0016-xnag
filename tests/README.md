@@ -15,7 +15,7 @@ Incremental test sketches for Extractor Nag. Each proves one thing before the ne
 | 9 | `button/button_v1_mute` | Mute button on pin 4 with debounce; toggles MUTED on the OLED; shows if the button is momentary | Works, no double counts. Button is latching, so every change counts as one push |
 | 10 | `combined/nag_v1_offline` | First full nag, no WiFi: states, baseline, fan rule, light, OLED, mute, bad-reading guard | |
 | 11 | `mqtt/mqtt_v1_hello` | MKR joins WiFi, connects to the broker, publishes hello every 5 s and receives it back; reconnects after a drop. Needs its own git-ignored `arduino_secrets.h` | Works: round trip every 5 s, also seen on my Pi |
-| 12 | `combined/nag_v2_mqtt` | The nag plus MQTT: JSON reading every 10 s and on every state change to .../extractor-nag/data; keeps nagging offline and retries every 30 s | |
+| 12 | `combined/nag_v2_mqtt` | The nag plus MQTT: JSON reading every 10 s and on every state change to .../extractor-nag/data; keeps nagging offline and retries every 30 s | Works: full cook cycle published, every state seen on my Pi (30 Nov) |
 
 ## Wiring
 - **I2C (all sensors and the OLED)**: SDA to pin 11, SCL to pin 12, power from VCC (3.3V)
