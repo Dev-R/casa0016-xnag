@@ -27,7 +27,7 @@
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_NeoPixel.h>
 
-//  settings: DEMO timings, longer ones for the real kitchen in brackets
+// Settings: DEMO timings, longer ones for the real kitchen in brackets
 const unsigned long WARMUP_MS = 20000;  // (60 s)  SGP30 warm-up + baseline
 const unsigned long NAG_DELAY = 5000;   // (60 s)  cooking without fan this long -> nag
 const unsigned long END_HOLD = 10000;   // (120 s) air back near baseline this long -> cook over
@@ -38,7 +38,7 @@ const float FAN_OFF_MG = 6.0;           //                          off below 6 
 const int ON_WINDOWS = 5;
 const int OFF_WINDOWS = 3;
 
-//  pins and parts
+// Pins and parts
 const byte HUM = 0x40, MPU = 0x68;
 const int BUTTON_PIN = 4, PIXEL_PIN = 6, NUM_PIXELS = 8;
 Adafruit_SGP30 sgp;
@@ -63,7 +63,7 @@ void pullupsOff() {
 #endif
 }
 
-//  light: called often, so the amber pulse stays smooth
+// Light: called often, so the amber pulse stays smooth
 void updateLight() {
   uint32_t c = 0;  // off
   if (state == COOKING) {
@@ -79,7 +79,7 @@ void updateLight() {
   strip.show();
 }
 
-//  button (latching: every change is one push)
+// Button (latching: every change is one push)
 void checkButton() {
   int r = digitalRead(BUTTON_PIN);
   if (r != lastButton) {
@@ -97,7 +97,7 @@ void checkButton() {
   }
 }
 
-//  sensors
+// Sensors
 uint16_t read16(byte ptr, int waitMs) {
   Wire.beginTransmission(HUM);
   Wire.write(ptr);
@@ -168,33 +168,46 @@ void readAir() {
   }
 }
 
-//  screen
+// State name for the Serial Monitor, kept in flash (F) to save RAM
+const __FlashStringHelper* stateName() {
+  switch (state) {
+    case WARMING_UP: return F("WARMING_UP");
+    case AIR_OK: return F("AIR_OK");
+    case NOTICED: return F("NOTICED");
+    case COOKING: return F("COOKING");
+    case FAN_OFF: return F("FAN_OFF");
+    default: return F("MUTED");
+  }
+}
+
+// Screen
 void showScreen() {
-  const char* word = "AIR OK";
-  const char* line = "Watching the air";
+  // F("...") keeps the text in flash, not in the Uno's 2 KB of RAM (the OLED alone needs 1 KB)
+  const __FlashStringHelper* word = F("AIR OK");
+  const __FlashStringHelper* line = F("Watching the air");
   int bar = constrain((int)((tvoc - tvocBase) / 20), 0, 100);  // bar = how far above baseline
   switch (state) {
     case WARMING_UP:
-      word = "WARMING UP";
-      line = "Sensors settling";
+      word = F("WARMING UP");
+      line = F("Sensors settling");
       bar = min(100UL, millis() * 100 / WARMUP_MS);
       break;
     case AIR_OK: break;
     case NOTICED:
-      word = "COOKING?";
-      line = "Turn the fan on";
+      word = F("COOKING?");
+      line = F("Turn the fan on");
       break;
     case COOKING:
-      word = "FAN ON";
-      line = "Cooking. Thank you";
+      word = F("FAN ON");
+      line = F("Cooking. Thank you");
       break;
     case FAN_OFF:
-      word = "FAN OFF";
-      line = "Air building up";
+      word = F("FAN OFF");
+      line = F("Air building up");
       break;
     case MUTED:
-      word = "MUTED";
-      line = "Until this cook ends";
+      word = F("MUTED");
+      line = F("Until this cook ends");
       break;
   }
   oled.clearDisplay();
@@ -312,7 +325,6 @@ void loop() {
   // 4) respond
   showScreen();
   updateLight();
-  const char* names[] = {"WARMING_UP", "AIR_OK", "NOTICED", "COOKING", "FAN_OFF", "MUTED"};
   // (unsigned long), not (int): on the Uno an int stops at 32,767, and TVOC goes up to 60,000
   Serial.print(F("TVOC:"));
   Serial.print((unsigned long)tvoc);
@@ -327,7 +339,7 @@ void loop() {
   Serial.print(F(" fan:"));
   Serial.print(fanOn);
   Serial.print(F(" state:"));
-  Serial.print(names[state]);
+  Serial.print(stateName());
   if (sensorErrors) {
     Serial.print(F(" errors:"));
     Serial.print(sensorErrors);
