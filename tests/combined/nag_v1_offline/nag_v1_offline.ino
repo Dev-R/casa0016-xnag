@@ -1,0 +1,320 @@
+/*
+ * nag_v1_offline.ino
+ *
+ * Purpose:
+ * Step 8c: the first working Extractor Nag, with no WiFi yet.
+ * Sensors decide the state; the NeoPixel light and the OLED respond; the button mutes.
+ *
+ * States (from the design critique, 25 Nov):
+ *   WARMING UP : first WARMUP_MS after power-on, sensors settle, baseline is learned
+ *   AIR OK     : nothing happening              -> light off
+ *   COOKING    : cooking detected, fan running  -> green steady   ("FAN ON")
+ *   FAN OFF    : cooking detected, no fan       -> amber pulsing  (the nag)
+ *   MUTED      : nag silenced by the button until this cook ends -> light off
+ * "Cooking" = TVOC rises above its baseline AND humidity rises above its baseline.
+ * (Sanitiser alone or steam alone is not enough: cooking makes both.)
+ *
+ * Wiring (Uno shown, MKR in brackets). All sensors and the OLED on 3.3V (VCC on MKR):
+ *   I2C: SDA A4 (11), SCL A5 (12)   SGP30 0x58, HDC10xx 0x40, MPU-6500 0x68, OLED 0x3C
+ *   NeoPixel stick: 5V, GND, DIN to pin 6        Button: pin 4 and GND (latching)
+ * Libraries: Adafruit SGP30, Adafruit SSD1306, Adafruit GFX, Adafruit NeoPixel.
+ */
+
+#include <Wire.h>
+#include "Adafruit_SGP30.h"
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <Adafruit_NeoPixel.h>
+
+// Settings: DEMO timings, longer ones for the real kitchen in brackets
+const unsigned long WARMUP_MS = 20000;  // (60 s)  SGP30 warm-up + baseline
+const unsigned long NAG_DELAY = 5000;   // (60 s)  cooking without fan this long -> nag
+const unsigned long END_HOLD = 10000;   // (120 s) air back near baseline this long -> cook over
+const int TVOC_RISE = 200;              // ppb above baseline counts as "air changed"
+const float RH_RISE = 5.0;              // % RH above baseline counts as "steam"
+const float FAN_ON_MG = 8.0;            // fan rule from step 8b: on above 8 mg for 5 windows,
+const float FAN_OFF_MG = 6.0;           //                          off below 6 mg for 3 windows
+const int ON_WINDOWS = 5;
+const int OFF_WINDOWS = 3;
+
+// Pins and parts
+const byte HUM = 0x40, MPU = 0x68;
+const int BUTTON_PIN = 4, PIXEL_PIN = 6, NUM_PIXELS = 8;
+Adafruit_SGP30 sgp;
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+Adafruit_NeoPixel strip(NUM_PIXELS, PIXEL_PIN, NEO_GRB + NEO_KHZ800);  // stick is RGB (step 6b)
+
+enum State { WARMING_UP, AIR_OK, COOKING, FAN_OFF, MUTED };
+State state = WARMING_UP;
+
+bool isHDC = false, fanOn = false, cooking = false, muted = false;
+int windowsAbove = 0, windowsBelow = 0, sensorErrors = 0;
+float tvocBase = 0, rhBase = 0;  // baselines (slowly follow the room when calm)
+float tvoc = 0, rh = 0, temp = 0, vib = 0;
+unsigned long cookStart = 0, calmSince = 0;
+int lastButton = HIGH, stableButton = HIGH;
+unsigned long buttonChange = 0;
+
+void pullupsOff() {
+#if defined(ARDUINO_ARCH_AVR)
+  digitalWrite(SDA, LOW);  // Uno: keep the I2C bus at 3.3 V
+  digitalWrite(SCL, LOW);
+#endif
+}
+
+// Light: called often, so the amber pulse stays smooth
+void updateLight() {
+  uint32_t c = 0;  // off
+  if (state == COOKING) {
+    c = strip.Color(0, 160, 30);  // green steady
+  }
+  if (state == FAN_OFF) {  // amber, ~1 Hz pulse
+    float k = 0.55 - 0.45 * cos(millis() / 1000.0 * 2 * PI);
+    c = strip.Color(255 * k, 110 * k, 0);
+  }
+  for (int i = 0; i < NUM_PIXELS; i++) {
+    strip.setPixelColor(i, c);
+  }
+  strip.show();
+}
+
+// Button (latching: every change is one push)
+void checkButton() {
+  int r = digitalRead(BUTTON_PIN);
+  if (r != lastButton) {
+    buttonChange = millis();
+    lastButton = r;
+  }
+  if (millis() - buttonChange > 30 && r != stableButton) {
+    stableButton = r;
+    if (cooking) {
+      muted = !muted;
+      Serial.println(muted ? F("button: MUTED") : F("button: unmuted"));
+    } else {
+      Serial.println(F("button: nothing to mute"));
+    }
+  }
+}
+
+// Sensors
+uint16_t read16(byte ptr, int waitMs) {
+  Wire.beginTransmission(HUM);
+  Wire.write(ptr);
+  Wire.endTransmission();
+  delay(waitMs);
+  if (Wire.requestFrom(HUM, (byte)2) != 2) {
+    return 0xFFFF;  // nothing answered
+  }
+  uint16_t hi = Wire.read(), lo = Wire.read();
+  return (hi << 8) | lo;
+}
+
+float readMag() {
+  Wire.beginTransmission(MPU);
+  Wire.write(0x3B);
+  Wire.endTransmission(false);
+  Wire.requestFrom(MPU, (byte)6);
+  int16_t x = (Wire.read() << 8) | Wire.read();
+  int16_t y = (Wire.read() << 8) | Wire.read();
+  int16_t z = (Wire.read() << 8) | Wire.read();
+  return sqrt((float)x * x + (float)y * y + (float)z * z) / 16.384;
+}
+
+float readVibration() {  // ~0.85 s; light and button kept alive inside
+  float first = readMag(), sum = 0, sumSq = 0;
+  const int N = 180;
+  for (int i = 0; i < N; i++) {
+    float d = readMag() - first;
+    sum += d;
+    sumSq += d * d;
+    if (i % 10 == 0) {
+      updateLight();
+      checkButton();
+    }
+    delay(4);
+  }
+  float mean = sum / N;
+  return sqrt(max(0.0, sumSq / N - mean * mean));
+}
+
+void readAir() {
+  uint16_t rt, rr;
+  float t, h;
+  if (isHDC) {
+    rt = read16(0x00, 15);
+    rr = read16(0x01, 15);
+    t = rt / 65536.0 * 165.0 - 40.0;
+    h = rr / 65536.0 * 100.0;
+  } else {
+    rt = read16(0xF3, 85);
+    rr = read16(0xF5, 30);
+    t = -46.85 + 175.72 * (rt & 0xFFFC) / 65536.0;
+    h = -6.0 + 125.0 * (rr & 0xFFFC) / 65536.0;
+  }
+  // Edge case: a bad reading (wire knocked loose) keeps the last good values
+  if (rt == 0xFFFF || rr == 0xFFFF || h < 0 || h > 100 || t < -10 || t > 85) {
+    sensorErrors++;
+  } else {
+    temp = t;
+    rh = h;
+    float ah = 216.7 * ((rh / 100.0) * 6.112 * exp((17.62 * temp) / (243.12 + temp)) / (273.15 + temp));
+    sgp.setHumidity((uint32_t)(1000.0 * ah));
+  }
+  if (sgp.IAQmeasure()) {
+    tvoc = sgp.TVOC;
+  } else {
+    sensorErrors++;
+  }
+}
+
+// Screen
+void showScreen() {
+  const char* word = "AIR OK";
+  const char* line = "Watching the air";
+  int bar = constrain((int)((tvoc - tvocBase) / 20), 0, 100);  // bar = how far above baseline
+  switch (state) {
+    case WARMING_UP:
+      word = "WARMING UP";
+      line = "Sensors settling";
+      bar = min(100UL, millis() * 100 / WARMUP_MS);
+      break;
+    case AIR_OK: break;
+    case COOKING:
+      word = "FAN ON";
+      line = "Cooking. Thank you";
+      break;
+    case FAN_OFF:
+      word = "FAN OFF";
+      line = "Air building up";
+      break;
+    case MUTED:
+      word = "MUTED";
+      line = "Until this cook ends";
+      break;
+  }
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(2);
+  oled.setCursor(0, 0);
+  oled.print(word);
+  oled.drawRect(0, 26, 128, 12, SSD1306_WHITE);
+  oled.fillRect(2, 28, map(bar, 0, 100, 0, 124), 8, SSD1306_WHITE);
+  oled.setTextSize(1);
+  oled.setCursor(0, 50);
+  oled.print(line);
+  oled.display();
+}
+
+void setup() {
+  Serial.begin(9600);
+  while (!Serial && millis() < 3000) {
+  }
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  strip.begin();
+  strip.setBrightness(40);
+  strip.show();
+  Wire.begin();
+  pullupsOff();
+  if (!oled.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println(F("OLED not found or out of memory"));
+  }
+  pullupsOff();
+  if (!sgp.begin()) {
+    Serial.println(F("SGP30 not found"));
+    while (true) {
+    }
+  }
+  pullupsOff();
+  Wire.beginTransmission(MPU);
+  Wire.write(0x6B);
+  Wire.write(0x00);
+  Wire.endTransmission();  // wake MPU
+  isHDC = (read16(0xFE, 10) == 0x5449);
+  stableButton = lastButton = digitalRead(BUTTON_PIN);  // latching button: start from where it sits
+  Serial.println(F("Extractor Nag offline v1 start"));
+}
+
+void loop() {
+  // 1) read everything (~1 s per loop)
+  vib = readVibration();
+  readAir();
+  windowsAbove = (vib > FAN_ON_MG) ? windowsAbove + 1 : 0;
+  windowsBelow = (vib < FAN_OFF_MG) ? windowsBelow + 1 : 0;
+  if (windowsAbove >= ON_WINDOWS) {
+    fanOn = true;
+  }
+  if (windowsBelow >= OFF_WINDOWS) {
+    fanOn = false;
+  }
+
+  unsigned long now = millis();
+  if (now < WARMUP_MS) {
+    // 2a) warm-up: learn the baseline (simple average of the readings so far)
+    state = WARMING_UP;
+    if (tvoc > 0 || now > 15000) {
+      tvocBase = tvocBase == 0 ? tvoc : (tvocBase * 0.8 + tvoc * 0.2);
+    }
+    rhBase = rhBase == 0 ? rh : (rhBase * 0.8 + rh * 0.2);
+  } else {
+    // 2b) is someone cooking?
+    bool airUp = tvoc > tvocBase + TVOC_RISE;
+    bool steam = rh > rhBase + RH_RISE;
+    bool calm = tvoc < tvocBase + TVOC_RISE / 4 && rh < rhBase + RH_RISE / 2;
+    if (!cooking && airUp && steam) {
+      cooking = true;
+      cookStart = now;
+      Serial.println(F("event: cooking started"));
+    }
+    if (cooking) {
+      if (!calm) {
+        calmSince = now;
+      } else if (now - calmSince > END_HOLD) {
+        cooking = false;
+        muted = false;
+        Serial.print(F("event: cooking ended after "));
+        Serial.print((now - cookStart) / 1000);
+        Serial.println(F(" s"));
+      }
+    } else {
+      // only let the baseline drift when nothing is happening
+      tvocBase = tvocBase * 0.98 + tvoc * 0.02;
+      rhBase = rhBase * 0.98 + rh * 0.02;
+    }
+    // 3) choose the state
+    if (!cooking) {
+      state = AIR_OK;
+    } else if (muted) {
+      state = MUTED;
+    } else if (fanOn) {
+      state = COOKING;
+    } else if (now - cookStart > NAG_DELAY) {
+      state = FAN_OFF;
+    } else {
+      state = COOKING;  // grace period before nagging
+    }
+  }
+
+  // 4) respond
+  showScreen();
+  updateLight();
+  const char* names[] = {"WARMING_UP", "AIR_OK", "COOKING", "FAN_OFF", "MUTED"};
+  Serial.print(F("TVOC:"));
+  Serial.print((int)tvoc);
+  Serial.print(F("/"));
+  Serial.print((int)tvocBase);
+  Serial.print(F(" RH:"));
+  Serial.print(rh, 1);
+  Serial.print(F("/"));
+  Serial.print(rhBase, 1);
+  Serial.print(F(" vib:"));
+  Serial.print(vib, 1);
+  Serial.print(F(" fan:"));
+  Serial.print(fanOn);
+  Serial.print(F(" state:"));
+  Serial.print(names[state]);
+  if (sensorErrors) {
+    Serial.print(F(" errors:"));
+    Serial.print(sensorErrors);
+  }
+  Serial.println();
+}
