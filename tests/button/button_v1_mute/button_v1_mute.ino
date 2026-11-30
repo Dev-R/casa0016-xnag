@@ -7,7 +7,7 @@
  * Button: red 16 mm panel-mount push button.
  * Wiring: one button tag to pin 4, the other to GND. No resistor needed:
  *         the board's internal pull-up holds pin 4 HIGH until the button pulls it LOW.
- * OLED (from step 7a) stays on the I2C bus and shows FAN OFF / MUTED as you press.
+ * OLED (from step 7a) stays on the I2C bus and shows FAN OFF / MUTED on each press.
  * Libraries: Adafruit SSD1306 and Adafruit GFX.
  */
 

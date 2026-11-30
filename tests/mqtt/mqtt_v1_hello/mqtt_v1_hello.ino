@@ -7,9 +7,9 @@
  * Proves: the MKR joins WiFi, connects to the broker, publishes, and receives its own
  * message back (round trip). Also reconnects on its own if WiFi or MQTT drops.
  *
- * Secrets: copy arduino_secrets.example.h to arduino_secrets.h IN THIS FOLDER and fill it
- * in (your CASA0014 file has the same names). arduino_secrets.h is in .gitignore:
- * check `git status` never lists it before you commit.
+ * Secrets: copy arduino_secrets.example.h to arduino_secrets.h in this folder and fill
+ * it in (my CASA0014 file has the same names). arduino_secrets.h is git-ignored and
+ * must never be committed: `git status` should never list it.
  * Libraries: WiFiNINA, PubSubClient (Nick O'Leary).
  * WiFi/MQTT pattern based on Duncan Wilson's CASA0014 workshop sketch (CASA, UCL).
  */

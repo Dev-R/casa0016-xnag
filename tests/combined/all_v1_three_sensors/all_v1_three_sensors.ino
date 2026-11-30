@@ -69,9 +69,11 @@ float readMag() {
   Wire.write(0x3B);
   Wire.endTransmission(false);
   Wire.requestFrom(MPU, (byte)6);
+
   int16_t x = (Wire.read() << 8) | Wire.read();
   int16_t y = (Wire.read() << 8) | Wire.read();
   int16_t z = (Wire.read() << 8) | Wire.read();
+
   return sqrt((float)x * x + (float)y * y + (float)z * z) / 16.384;
 }
 
@@ -85,6 +87,7 @@ float readVibration() {
     sumSq += d * d;
     delay(4);
   }
+
   float mean = sum / N;
   return sqrt(max(0.0, sumSq / N - mean * mean));
 }
