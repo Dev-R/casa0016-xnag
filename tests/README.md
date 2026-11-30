@@ -12,7 +12,7 @@ Incremental test sketches for Extractor Nag. Each proves one thing before the ne
 | 6 | `combined/air_v1_sgp30_humidity` | SGP30 and humidity board together, with humidity compensation; sanitiser vs steam | Not run: replaced by test 7 |
 | 7 | `combined/all_v1_three_sensors` | All three sensors on one bus, one line per second, fan rule with two thresholds | Works: all three read together (MPU-6500, TI HDC10xx). Sanitiser: TVOC to 14,758 ppb, RH +3 points. Breath (moisture): RH 48 to 82 %, TVOC flat; hot water still to do. Fan on 5 V hands-off 13-19 mg vs 4-5 mg idle. Rule on >8 mg x5, off <6 mg x3: holds steady and ignores a 293 mg knock |
 | 8 | `oled/oled_v1_states` | OLED shows each nag state: big word, bar, small line | Works at 0x3C on the Uno, all five screens shown |
-| 9 | `button/button_v1_mute` | Mute button on pin 4 with debounce; toggles MUTED on the OLED; shows if the button is momentary | |
+| 9 | `button/button_v1_mute` | Mute button on pin 4 with debounce; toggles MUTED on the OLED; shows if the button is momentary | Works, no double counts. Button is latching, so every change counts as one push |
 
 ## Wiring
 - **I2C (all sensors and the OLED)**: SDA to pin 11, SCL to pin 12, power from VCC (3.3V)

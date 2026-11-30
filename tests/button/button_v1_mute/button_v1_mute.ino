@@ -2,7 +2,8 @@
  * button_v1_mute.ino
  *
  * Purpose:
- * Button test v1: does the mute button work, and is it momentary (springs back)?
+ * Button test v1: does the mute button work? Result: it works and it is LATCHING
+ * (stays in until pushed again), so the code counts every change as one push.
  * Button: red 16 mm panel-mount push button.
  * Wiring: one button tag to pin 4, the other to GND. No resistor needed:
  *         the board's internal pull-up holds pin 4 HIGH until the button pulls it LOW.
@@ -68,18 +69,19 @@ void loop() {
   // Only accept a change once the pin has been steady for DEBOUNCE_MS
   if (millis() - lastChange > DEBOUNCE_MS && reading != stableState) {
     stableState = reading;
-    if (stableState == LOW) {  // pressed
-      pressedAt = millis();
-      presses++;
-      muted = !muted;  // each press toggles mute (for this test)
-      Serial.print("PRESSED  #");
-      Serial.print(presses);
-      Serial.println(muted ? "  -> MUTED" : "  -> unmuted");
-      showScreen();
-    } else {  // released
-      Serial.print("released after ");
-      Serial.print(millis() - pressedAt);
-      Serial.println(" ms");
-    }
+    // The red button turned out to be LATCHING: one push closes it and it stays
+    // closed until the next push. So every change of state, in either direction,
+    // is one push by the user and toggles mute.
+    presses++;
+    muted = !muted;
+    Serial.print("PUSH #");
+    Serial.print(presses);
+    Serial.print(stableState == LOW ? " (contact closed)" : " (contact open)");
+    Serial.print(", ");
+    Serial.print(millis() - pressedAt);
+    Serial.print(" ms since last push");
+    Serial.println(muted ? "  -> MUTED" : "  -> unmuted");
+    pressedAt = millis();
+    showScreen();
   }
 }
