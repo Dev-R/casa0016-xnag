@@ -6,12 +6,12 @@
  * Sensors decide the state; the NeoPixel light and the OLED respond; the button mutes.
  *
  * States (from the design critique, 25 Nov):
- *   WARMING UP : first WARMUP_MS after power-on, sensors settle, baseline is learned
- *   AIR OK     : nothing happening              -> light off
- *   NOTICED    : cooking just detected, no fan yet (grace period) -> light off ("COOKING?")
+ *   WARMING UP : first WARMUP_MS after power-on, sensors settle, baseline is learned -> 1 blue LED blinking
+ *   AIR OK     : nothing happening              -> 1 dim blue LED ("on and watching")
+ *   NOTICED    : cooking just detected, no fan yet (grace period) -> 1 dim blue LED ("COOKING?")
  *   COOKING    : cooking detected, fan running  -> green steady   ("FAN ON")
  *   FAN OFF    : cooking detected, no fan       -> amber pulsing  (the nag)
- *   MUTED      : nag silenced by the button until this cook ends -> light off
+ *   MUTED      : nag silenced by the button until this cook ends -> 1 dim blue LED
  * "Cooking" = TVOC rises above its baseline AND humidity rises above its baseline.
  * (Sanitiser alone or steam alone is not enough: cooking makes both.)
  *
@@ -65,7 +65,9 @@ void pullupsOff() {
 
 // Light: called often, so the amber pulse stays smooth
 void updateLight() {
-  uint32_t c = 0;  // off
+  // Changed 30 Nov after testing: an all-dark stick looked broken, so every quiet state
+  // now shows ONE dim blue LED ("on and watching"). Blue is used for nothing else.
+  uint32_t c = 0;
   if (state == COOKING) {
     c = strip.Color(0, 160, 30);  // green steady
   }
@@ -75,6 +77,13 @@ void updateLight() {
   }
   for (int i = 0; i < NUM_PIXELS; i++) {
     strip.setPixelColor(i, c);
+  }
+  if (state != COOKING && state != FAN_OFF) {
+    uint8_t blue = 60;  // dim steady
+    if (state == WARMING_UP) {
+      blue = (millis() / 500) % 2 ? 60 : 0;  // blinks while warming up
+    }
+    strip.setPixelColor(0, strip.Color(0, 0, blue));
   }
   strip.show();
 }
