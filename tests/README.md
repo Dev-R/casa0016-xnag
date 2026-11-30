@@ -14,6 +14,7 @@ Incremental test sketches for Extractor Nag. Each proves one thing before the ne
 | 8 | `oled/oled_v1_states` | OLED shows each nag state: big word, bar, small line | Works at 0x3C on the Uno, all five screens shown |
 | 9 | `button/button_v1_mute` | Mute button on pin 4 with debounce; toggles MUTED on the OLED; shows if the button is momentary | Works, no double counts. Button is latching, so every change counts as one push |
 | 10 | `combined/nag_v1_offline` | First full nag, no WiFi: states, baseline, fan rule, light, OLED, mute, bad-reading guard | |
+| 11 | `mqtt/mqtt_v1_hello` | MKR joins WiFi, connects to the broker, publishes hello every 5 s and receives it back; reconnects after a drop. Needs its own git-ignored `arduino_secrets.h` | |
 
 ## Wiring
 - **I2C (all sensors and the OLED)**: SDA to pin 11, SCL to pin 12, power from VCC (3.3V)
