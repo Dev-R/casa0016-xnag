@@ -21,7 +21,7 @@
 
 const char* MQTT_SERVER = "mqtt.cetools.org";  // CASA broker used in CASA0014. TODO confirm for CASA0016
 const int MQTT_PORT = 1884;
-// All topics start here. RX's own Raspberry Pi listens under student/picloud/picloud-11
+// All topics start here. My own Raspberry Pi listens under student/picloud/picloud-11
 // (store + dashboard), so the device publishes beneath it.
 const char* TOPIC_BASE = "student/picloud/picloud-11/extractor-nag";
 const unsigned long HELLO_EVERY_MS = 5000;

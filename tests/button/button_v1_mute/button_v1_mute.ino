@@ -71,7 +71,7 @@ void loop() {
     stableState = reading;
     // The red button turned out to be LATCHING: one push closes it and it stays
     // closed until the next push. So every change of state, in either direction,
-    // is one push by the user and toggles mute.
+    // is one push of the button and toggles mute.
     presses++;
     muted = !muted;
     Serial.print("PUSH #");
