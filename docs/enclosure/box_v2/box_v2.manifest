@@ -1,0 +1,10 @@
+{
+	"autodeskProduct":	"Fusion",
+	"type":	"script",
+	"author":	"",
+	"description":	{
+		"":	"Builds the Extractor Nag enclosure v2 (base and lid) in a new design"
+	},
+	"supportedOS":	"windows|mac",
+	"editEnabled":	true
+}
