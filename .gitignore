@@ -72,3 +72,8 @@ secrets.h
 arduino_secrets.h
 config.local.h
 .env
+# Claude Code local settings
+.claude/
+
+# Stray archives
+*.zip
