@@ -5,7 +5,10 @@ the extractor fan is off. It nags with a light and a screen only, no sound.
 
 <!-- TODO: one or two sentences in my own words on the problem and who it is for. Cite [1]. -->
 
-![The finished box](docs/images/step12-box-front.jpg)
+|                     Someone cooks                      |                      The box nags                      |                 The fan goes on                  |
+| :----------------------------------------------------: | :----------------------------------------------------: | :----------------------------------------------: |
+| <img src="docs/images/step12-box-side-vents.jpg" height="220"> | <img src="docs/images/step12-box-front.jpg" height="220"> | <img src="docs/images/step10-grafana-dashboard.png" height="220"> |
+|     Fumes and steam reach the vents on the side      |  Amber light and FAN OFF on the screen, no sound   | Green light, and the cook is logged on a dashboard |
 
 > CASA0016 coursework, work in progress.
 
@@ -28,7 +31,21 @@ the extractor fan is off. It nags with a light and a screen only, no sound.
 
 ## Design
 
-<!-- TODO: flowchart of the states, then docs/svg/architecture.svg -->
+```mermaid
+flowchart LR
+    A[Air OK] --> B{Fumes AND steam up?}
+    B -- yes --> C[Cooking? short grace period]
+    C --> D{Fan vibrating?}
+    D -- yes --> E[Green: fan on]
+    D -- no --> F[Amber: fan off, the nag]
+    F -- fan switched on --> E
+    F -- button pressed --> G[Muted for this cook]
+    E --> H[Air settles: cook over]
+    G --> H
+    H --> A
+```
+
+![Block diagram](docs/svg/architecture.svg)
 
 | # | Block | What it does |
 | :-: | ----- | ------------ |
@@ -72,7 +89,9 @@ the extractor fan is off. It nags with a light and a screen only, no sound.
 
 ### Wiring
 
-<!-- TODO: schematic in docs/svg -->
+![Wiring diagram](docs/svg/wiring.svg)
+
+<!-- TODO: a proper schematic for the report. -->
 
 | Part | Connection |
 | ---- | ---------- |
@@ -101,7 +120,21 @@ settings ([`printing.md`](docs/enclosure/box_v4/printing.md)).
 
 ### Putting it together
 
-<!-- TODO: numbered steps -->
+1. Solder two female header strips to the stripboard and cut the tracks between them, so
+   the MKR plugs in and can come out again.
+2. Add the shared rails (3.3V, GND, SDA, SCL) and a row of header pins for each part.
+3. Check with a multimeter that 3.3V, 5V and GND are not shorted, and that SDA and SCL
+   are separate, before plugging the MKR in.
+4. Run [`i2c_v1_scan`](tests/i2c/i2c_v1_scan). All four addresses should answer.
+5. Print the lid and the base (see [`printing.md`](docs/enclosure/box_v4/printing.md)).
+6. Fit the button, OLED and NeoPixel stick into the lid, and the air sensors behind the
+   side vent. Fix the accelerometer firmly to the box, so it feels the hood shake.
+7. Glue the four magnets into the back pockets.
+8. Upload `extractor_nag` (see [Setting it up](#setting-it-up)) and close the box.
+
+|                      Stripboard, parts wired                       |                      MKR in its sockets                       |
+| :----------------------------------------------------------------: | :-----------------------------------------------------------: |
+| <img src="docs/images/step11-stripboard-all-parts-wired.jpg" height="280"> | <img src="docs/images/step11-stripboard-mkr-powered.jpg" height="280"> |
 
 ## The code
 
@@ -116,7 +149,7 @@ The main sketch is in `src/extractor_nag`, split into tabs:
 | `button.ino` | latching mute button |
 | `lights.ino` | NeoPixel stick: blue dot, amber pulse, steady green |
 | `screen.ino` | OLED: one big word, a bar and one small line |
-| `connections.ino`, `RGBLED.ino` | WiFi, MQTT and the status LED (adapted from the CASA0014 workshop code [TODO ref]) |
+| `connections.ino`, `RGBLED.ino` | WiFi, MQTT and the status LED (adapted from the CASA0014 workshop code [2]) |
 
 ### Setting it up
 
@@ -170,15 +203,44 @@ Desk tests so far, with a 40 mm fan, hand sanitiser and breath (30 Nov):
 
 ### Known limitations
 
+- **Only tested on a desk so far.** The thresholds come from hand sanitiser, breath and
+  a small fan. Real cooking gives a much weaker TVOC signal than sanitiser, so the
+  200 ppb threshold may need lowering.
+- **Light only.** There is no buzzer, on purpose, so the nag can be missed if nobody
+  looks at the hood.
+- **It needs USB power** from a socket near the hood.
+- **The baseline is learned at power-on**, so plugging it in mid-cook gives it a wrong
+  idea of normal air until the air clears.
+- **The broker is shared.** Anyone with the class login can read or publish to my topic.
+- **Jumper wires inside the box**, not a PCB.
+
 ### Next steps
+
+- Log real cooks with the fan off and on, and compare how fast the air recovers.
+- Test it with my flatmates, with their consent, to see whether the light changes what
+  they do.
+- Measure the temperature at the hood through a cook before leaving it there.
+- Tune the vibration thresholds on a real hood.
+- Replace the stripboard and jumpers with a small PCB.
 
 ## References
 
-<!-- Harvard style in the report. Add every datasheet, library and source as you use it. -->
+<!-- Harvard style in the report. TODO: add [1], the source for the problem, plus any related projects and the datasheets I used. -->
+
+2. Wilson, D. _Vespera_. CASA0014, UCL CASA.
+   https://github.com/ucl-casa-ce/casa0014/tree/main/vespera
+3. Adafruit. _Adafruit SGP30 library_. https://github.com/adafruit/Adafruit_SGP30
+4. Adafruit. _Adafruit SSD1306 library_. https://github.com/adafruit/Adafruit_SSD1306
+5. Adafruit. _Adafruit GFX library_. https://github.com/adafruit/Adafruit-GFX-Library
+6. Adafruit. _Adafruit NeoPixel library_. https://github.com/adafruit/Adafruit_NeoPixel
+7. O'Leary, N. _PubSubClient_. https://github.com/knolleary/pubsubclient
+8. Arduino. _WiFiNINA library_. https://github.com/arduino-libraries/WiFiNINA
 
 ## Acknowledgements
 
 - **Base code:** WiFi/MQTT connection handling adapted from the CASA0014 workshop
-  sketch by Duncan Wilson, as reused in my own CASA0014 project.
-- **AI assistance:** TODO, say what it was used for.
+  sketch by Duncan Wilson [2], as reused in my own CASA0014 project.
+- **AI assistance:** Claude (Anthropic) helped draft test sketches, plan the stripboard
+  and the enclosure, generate diagrams, and review this README. All outputs were tested
+  and edited by me. <!-- TODO: check this says what I actually used it for. -->
 # casa0016-xnag
