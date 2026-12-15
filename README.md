@@ -108,9 +108,8 @@ Everything logic-side runs on 3.3V, since the MKR1010's pins aren't 5V tolerant.
 ### The box
 
 The box is 3D printed in two parts, a base and a lid, about 105 x 76 mm. The files are in
-[`docs/enclosure/box_v4`](docs/enclosure/box_v4): the two STL files, the part sizes I
-measured ([`parts-dimensions.md`](docs/enclosure/box_v4/parts-dimensions.md)) and the print
-settings ([`printing.md`](docs/enclosure/box_v4/printing.md)).
+[`docs/enclosure/box_v4`](docs/enclosure/box_v4): the two STL files and the part sizes I
+measured ([`parts-dimensions.md`](docs/enclosure/box_v4/parts-dimensions.md)).
 
 | Side vent over the air sensors | USB cut-out | Back, with the four magnet pockets |
 | :-: | :-: | :-: |
@@ -118,19 +117,17 @@ settings ([`printing.md`](docs/enclosure/box_v4/printing.md)).
 
 <!-- TODO: say which front panel file I printed, and add a photo of the box on a hood. -->
 
-### Putting it together
+### How I built it
 
-1. Solder two female header strips to the stripboard and cut the tracks between them, so
-   the MKR plugs in and can come out again.
-2. Add the shared rails (3.3V, GND, SDA, SCL) and a row of header pins for each part.
-3. Check with a multimeter that 3.3V, 5V and GND are not shorted, and that SDA and SCL
-   are separate, before plugging the MKR in.
-4. Run [`i2c_v1_scan`](tests/i2c/i2c_v1_scan). All four addresses should answer.
-5. Print the lid and the base (see [`printing.md`](docs/enclosure/box_v4/printing.md)).
-6. Fit the button, OLED and NeoPixel stick into the lid, and the air sensors behind the
-   side vent. Fix the accelerometer firmly to the box, so it feels the hood shake.
-7. Glue the four magnets into the back pockets.
-8. Upload `extractor_nag` (see [Setting it up](#setting-it-up)) and close the box.
+I soldered two female header strips to the stripboard and cut the tracks between them, so
+the MKR plugs in and can come out again. The shared rails (3.3V, GND, SDA, SCL) and a row
+of header pins for each part sit beside it. Before plugging the MKR in I checked with a
+multimeter that 3.3V, 5V and GND were not shorted, then ran
+[`i2c_v1_scan`](tests/i2c/i2c_v1_scan) and all four addresses answered.
+
+The button, OLED and NeoPixel stick sit in the lid, and the air sensors sit behind the side
+vent. The accelerometer is glued firmly to the box wall, so it feels the hood shake. Four
+magnets are glued into the back pockets.
 
 |                      Stripboard, parts wired                       |                      MKR in its sockets                       |
 | :----------------------------------------------------------------: | :-----------------------------------------------------------: |
